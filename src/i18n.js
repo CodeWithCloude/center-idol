@@ -1,8 +1,11 @@
 // Language tables + template lookup. Param values starting with "@" are looked up as keys.
 import en from './lang/en.js';
 import th from './lang/th.js';
+import enMore from './lang/en-more.js';
+import thMore from './lang/th-more.js';
+import { PACK_TEXT } from './data/events.js';
 
-export const LANGS = { en, th };
+export const LANGS = { en: { ...en, ...enMore, ...PACK_TEXT.en }, th: { ...th, ...thMore, ...PACK_TEXT.th } };
 let cur = 'en';
 export const getLang = () => cur;
 export const setLang = l => { cur = LANGS[l] ? l : 'en'; };

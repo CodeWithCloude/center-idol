@@ -5,7 +5,7 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 export const loadPrefs = () => read(K.prefs, { lang: 'en' });
 export const savePrefs = p => write(K.prefs, p);
-export const loadGame = () => { const g = read(K.save, null); return g && g.v === 1 ? g : null; };
+export const loadGame = () => { const g = read(K.save, null); return g && g.v === 2 ? g : null; };
 export const saveGame = g => write(K.save, g);
 export const clearGame = () => { try { localStorage.removeItem(K.save); } catch { /* ignore */ } };
 export const loadBook = () => read(K.book, []);

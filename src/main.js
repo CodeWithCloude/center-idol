@@ -9,6 +9,8 @@ import * as store from './store.js';
 const app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nl = s => esc(s).replace(/\n/g, '<br>');
+// Art from assets/img (made by tools/art). A missing file just hides itself.
+const art = (id, cls = 'art') => `<img class="${cls}" src="assets/img/${id.replace(/_/g, '')}.jpg" alt="" onerror="this.remove()">`;
 
 const prefs = store.loadPrefs();
 setLang(prefs.lang);
@@ -45,6 +47,7 @@ function langBtn() {
 function titleScreen() {
   const book = store.loadBook();
   return `<main class="title">
+    ${art('title', 'hero')}
     <div class="topright">${langBtn()}</div>
     <div class="logo">✦</div>
     <h1>${esc(t('ui.title'))}</h1>
@@ -90,7 +93,7 @@ function setupScreen() {
 function bookScreen() {
   const book = store.loadBook();
   const cards = ENDINGS.map(id => book.includes(id)
-    ? `<div class="end got"><b>${esc(t('end.' + id + '.title'))}</b><span>${esc(t('end.' + id + '.body', { name: t('ui.defaultName') }))}</span></div>`
+    ? `<div class="end got">${art('end-' + id)}<b>${esc(t('end.' + id + '.title'))}</b><span>${esc(t('end.' + id + '.body', { name: t('ui.defaultName') }))}</span></div>`
     : `<div class="end"><b>${esc(t('ui.locked'))}</b><span>${esc(t('ui.lockedHint'))}</span></div>`).join('');
   return `<main class="book card">
     <h2>${esc(t('ui.book'))}</h2>
@@ -120,10 +123,10 @@ function gameScreen() {
       <span>${esc(why || t('act.' + a.id + '.hint', a.h) + (a.cost ? ' · ' + t('ui.cost', { n: a.cost }) : ''))}</span>
     </button>`;
   }).join('');
-  const rivals = RIVALS.map(R => {
+  const rivals = RIVALS.filter(R => !R.fromRank || s.rank >= R.fromRank || s.rivals[R.id].host > 0).map(R => {
     const r = s.rivals[R.id];
     const state = r.out ? t('ui.out') : `${t('ui.hostility', { n: r.host })} · ${t(r.host >= 50 ? 'ui.hostile' : 'ui.calm')}`;
-    return `<div class="rival ${r.out ? 'out' : r.host >= 50 ? 'hot' : ''}"><div class="row"><b>${R.icon} ${esc(t('rival.' + R.id + '.name'))}</b><small>${esc(state)}</small></div>
+    return `<div class="rival ${r.out ? 'out' : r.host >= 50 ? 'hot' : ''}">${art(R.id, 'avatar')}<div class="row"><b>${R.icon} ${esc(t('rival.' + R.id + '.name'))}</b><small>${esc(state)}</small></div>
       <span>${esc(t('rival.' + R.id + '.role'))}</span>
       ${r.out ? '' : `<div class="bar"><i style="width:${r.host}%"></i></div>`}</div>`;
   }).join('');
@@ -138,6 +141,7 @@ function gameScreen() {
     </header>
     <main class="game">
       <section class="card profile">
+        <div class="me">${art('me', 'avatar big')}<div><b>${esc(s.name)}</b><small>${esc(t('rank.' + s.rank))} · ${esc(t('origin.' + s.origin + '.name'))}</small></div></div>
         <div class="row big"><span>💰 ${esc(t('ui.money'))}</span><b>${s.money}</b></div>
         ${s.shield ? `<p class="tag">🛡️ ${esc(t('ui.shield', { n: s.shield }))}</p>` : ''}
         ${s.evidence ? `<p class="tag">🔍 ${esc(t('ui.evidence', { n: s.evidence }))}</p>` : ''}
@@ -161,10 +165,10 @@ function gameScreen() {
 function modal() {
   const h = G.pending[0];
   if (!h) return '';
-  let title = '', body = '', btns = '', tag = '';
+  let title = '', body = '', btns = '', tag = '', pic = '';
   const name = G.name;
   if (h.type === 'intro') {
-    title = t('modal.intro.title'); body = nl(t('modal.intro.body', { name }));
+    pic = 'intro'; title = t('modal.intro.title'); body = nl(t('modal.intro.body', { name }));
     btns = `<button class="btn primary" data-act="dismiss">${esc(t('modal.intro.btn'))}</button>`;
   } else if (h.type === 'rank') {
     tag = t('ui.rankUp'); title = t('rank.' + h.rank); body = nl(t('modal.rank.body', { name, rank: '@rank.' + h.rank }));
@@ -174,22 +178,22 @@ function modal() {
     btns = `<button class="btn primary" data-act="dismiss">${esc(t('ui.ok'))}</button>`;
   } else if (h.type === 'event') {
     const ev = EVENTS.find(e => e.id === h.id);
-    title = t('ev.' + h.id + '.title'); body = nl(t('ev.' + h.id + '.body'));
+    pic = ev.img || 'ev-' + h.id; title = t('ev.' + h.id + '.title'); body = nl(t('ev.' + h.id + '.body'));
     btns = ev.choices.map((c, i) => {
       const open = choiceOpen(G, c);
       return `<button class="btn choice" data-act="choose" data-id="${i}" ${open ? '' : 'disabled'}>${esc(t('ev.' + h.id + '.c' + i))}
         ${open ? '' : `<small>${esc(t('ui.need', { req: reqText(c.req) }))}</small>`}</button>`;
     }).join('');
   } else if (h.type === 'result') {
-    title = t(h.k.replace(/\.c\d\.(ok|fail)$/, '.title')); body = nl(t(h.k)) + `<div class="deltas">${deltaList(h.d)}</div>`;
+    pic = (EVENTS.find(e => e.id === h.k.split('.')[1]) || {}).img || 'ev-' + h.k.split('.')[1]; title = t(h.k.replace(/\.c\d\.(ok|fail)$/, '.title')); body = nl(t(h.k)) + `<div class="deltas">${deltaList(h.d)}</div>`;
     btns = `<button class="btn primary" data-act="dismiss">${esc(t('ui.ok'))}</button>`;
   } else if (h.type === 'ending') {
     tag = ui.newEnding ? t('ui.endingNew') : t('ui.book');
-    title = t('end.' + h.id + '.title');
+    pic = 'end-' + h.id; title = t('end.' + h.id + '.title');
     body = nl(t('end.' + h.id + '.body', { name })) + `<p class="muted">${esc(t('rank.' + G.rank))} · ${esc(turnInfo(G))}</p>`;
     btns = `<button class="btn primary" data-act="setup">${esc(t('ui.newGame'))}</button><button class="btn ghost" data-act="title">${esc(t('ui.toTitle'))}</button>`;
   }
-  return `<div class="overlay"><div class="modal m-${h.type}">${tag ? `<span class="tag">${esc(tag)}</span>` : ''}<h2>${esc(title)}</h2><div class="body">${body}</div><div class="btns">${btns}</div></div></div>`;
+  return `<div class="overlay"><div class="modal m-${h.type}">${pic ? art(pic) : ''}${tag ? `<span class="tag">${esc(tag)}</span>` : ''}<h2>${esc(title)}</h2><div class="body">${body}</div><div class="btns">${btns}</div></div></div>`;
 }
 
 function render() {

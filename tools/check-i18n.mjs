@@ -1,6 +1,6 @@
 // Coverage check: both languages have the same keys, and every key the data needs exists.
-import en from '../src/lang/en.js';
-import th from '../src/lang/th.js';
+import { LANGS } from '../src/i18n.js';
+const { en, th } = LANGS;
 import { ORIGINS, RANKS, RIVALS, STATS, SCHEMES } from '../src/data/core.js';
 import { ACTIONS } from '../src/data/actions.js';
 import { EVENTS, ENDINGS } from '../src/data/events.js';

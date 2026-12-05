@@ -1,5 +1,5 @@
 // Game rules. Pure: takes state + rng, writes log entries as { t, k, p } (text keys, never text).
-import { TOTAL_TURNS, DEBUT_DEADLINE, RENEWAL_TURN, STAT_CAP, ORIGINS, RANKS, DEBUT_RANK, INCOME, RIVALS, SCHEMES } from './data/core.js';
+import { EVENT_EVERY, TOTAL_TURNS, DEBUT_DEADLINE, RENEWAL_TURN, STAT_CAP, ORIGINS, RANKS, DEBUT_RANK, INCOME, RIVALS, SCHEMES } from './data/core.js';
 import { ACTIONS, clamp, ri } from './data/actions.js';
 import { EVENTS } from './data/events.js';
 
@@ -29,7 +29,7 @@ export function newGame({ name, origin, hard }, rng = Math.random) {
   const oid = ORIGINS[origin] ? origin : ids[ri(rng, 0, ids.length - 1)];
   const o = ORIGINS[oid];
   const s = {
-    v: 1, name, origin: oid, hard: !!hard, turn: 1, ap: AP_PER_TURN, rank: 0,
+    v: 2, name, origin: oid, hard: !!hard, turn: 1, ap: AP_PER_TURN, rank: 0,
     stats: { ...o.stats }, money: ri(rng, o.money[0], o.money[1]),
     evidence: 0, shield: 0, song: null, rivals: {}, flags: {}, seen: [], log: [],
     pending: [{ type: 'intro' }], ending: null,
@@ -75,12 +75,18 @@ function end(s, id) {
 }
 
 function finalEnding(s) {
-  if (s.flags.ownLabel && s.rank >= 5) return 'label';
+  const f = s.flags, fr = s.rivals.friend;
+  if (f.ownLabel && s.rank >= 5) return 'label';
   if (s.rank >= 8) return 'legend';
+  if (f.global && s.rank >= 6) return 'global';
   if (s.rank === 7) return 'national';
-  if (s.flags.actor && s.rank >= 4) return 'actor';
+  if (f.producer && s.rank >= 4) return 'producer';
+  if (f.actor && s.rank >= 4) return 'actor';
+  if (f.musical && s.rank >= 3) return 'musical';
+  if (f.mc && s.rank >= 3) return 'mc';
   if (s.rank === 6) return 'top';
   if (s.rank === 5) return 'center';
+  if (f.duo && !fr.out && fr.host < 30 && s.rank >= 3) return 'duo';
   if (s.rank >= 3) return 'steady';
   return 'obscure';
 }
@@ -117,7 +123,8 @@ export function endTurn(s, rng = Math.random) {
       addLog(s, 'friend.help', { who: who(R.id) });
     }
   }
-  apply(s, { host_queen: s.rank >= 3 ? 3 : 1, host_ace: debuted ? 3 : 2, host_friend: s.rank >= 4 ? 2 : 0 });
+  apply(s, { host_queen: s.rank >= 3 ? 3 : 1, host_ace: debuted ? 3 : 2, host_friend: s.rank >= 4 ? 2 : 0,
+    host_reporter: st.heat >= 40 ? 4 : -1, host_junior: s.rank >= 4 ? 3 : 0 });
 
   apply(s, { heat: -1 });
   if (debuted) apply(s, { pop: -(s.rank - 1 + (s.hard ? 1 : 0)), trust: s.flags.ownLabel ? 0 : -1 });
@@ -151,7 +158,7 @@ export function endTurn(s, rng = Math.random) {
       s.pending.push({ type: 'contest', win, q: s.song.q, rq });
     } else addLog(s, 'contest.none');
     s.pending.push({ type: 'event', id: 'renewal' });
-  } else if (s.turn % 3 === 0) {
+  } else if (s.turn % EVENT_EVERY === 0) {
     const pool = EVENTS.filter(e => !e.special && !s.seen.includes(e.id) && e.cond(s));
     if (pool.length) {
       const e = pool[ri(rng, 0, pool.length - 1)];

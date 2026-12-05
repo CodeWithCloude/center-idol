@@ -1,3 +1,8 @@
+import trainee from './packs/trainee.js';
+import rookie from './packs/rookie.js';
+import fame from './packs/fame.js';
+import people from './packs/people.js';
+
 // Story events. choice: { check:[stat,min], ok:{changes}, fail:{changes}, req:{stat:min} }.
 // Text keys: ev.<id>.title/.body/.c0/.c1 and ev.<id>.c<N>.ok / .fail
 export const EVENTS = [
@@ -53,5 +58,19 @@ export const EVENTS = [
     { ok: { trust: 10, money: 100 } },
     { req: { money: 300, pop: 70 }, ok: { money: -300, flag: 'ownLabel', trust: 20, pop: 5 } } ] },
 ];
-export const ENDINGS = ['legend', 'national', 'label', 'actor', 'top', 'center', 'steady', 'obscure',
-  'retire', 'never_debut', 'dropped', 'faded', 'shelved', 'scandal', 'collapse'];
+// Packs keep Thai and English side by side; build() turns each into an event plus text keys for both languages.
+export const PACK_TEXT = { th: {}, en: {} };
+function build(e) {
+  for (const L of ['th', 'en']) {
+    const T = PACK_TEXT[L], k = 'ev.' + e.id;
+    T[k + '.title'] = e[L][0]; T[k + '.body'] = e[L][1];
+    e.c.forEach((c, i) => { T[`${k}.c${i}`] = c[L][0]; T[`${k}.c${i}.ok`] = c[L][1]; if (c.fail) T[`${k}.c${i}.fail`] = c[L][2]; });
+  }
+  const cond = s => (!e.r || (s.rank >= e.r[0] && s.rank <= e.r[1])) && (!e.t || (s.turn >= e.t[0] && s.turn <= e.t[1]))
+    && (!e.rival || !s.rivals[e.rival].out) && (!e.need || e.need(s));
+  return { id: e.id, img: e.img, cond, choices: e.c.map(({ check, ok, fail, req }) => ({ check, ok, fail, req })) };
+}
+for (const e of [...trainee, ...rookie, ...fame, ...people]) EVENTS.push(build(e));
+
+export const ENDINGS = ['legend', 'global', 'national', 'label', 'producer', 'actor', 'musical', 'mc', 'top', 'center', 'duo', 'steady', 'obscure',
+  'retire', 'wedding', 'trainer', 'abroad', 'freedom', 'disband', 'never_debut', 'dropped', 'faded', 'shelved', 'blacklist', 'scandal', 'collapse'];
