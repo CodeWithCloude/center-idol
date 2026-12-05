@@ -2,9 +2,12 @@
 
 เกมจำลองเส้นทางไอดอลเกาหลีแบบเล่นเป็นเทิร์นบนเว็บ (มือถือ / iPad / PC) สองภาษา อังกฤษ + ไทย
 เริ่มเป็นเด็กฝึก เลือกกิจกรรมฤดูละ 2 อย่าง ไต่ 9 ขั้นใน 48 เทิร์น (12 ปี) มีคู่แข่ง 5 คน เหตุการณ์ 85 เรื่อง และฉากจบ 26 แบบ
-ภาพประกอบสร้างด้วย Gemini ([systems/art.md](systems/art.md)) ค่าย วง และตัวละครแต่งขึ้นทั้งหมด ไม่มีขั้นตอน build และไม่มี dependency
+ภาพประกอบและเพลงสร้างด้วย Gemini ([systems/art.md](systems/art.md) · [systems/audio.md](systems/audio.md)) ค่าย วง และตัวละครแต่งขึ้นทั้งหมด ไม่มีขั้นตอน build และไม่มี dependency
 
 ## เปิดเล่น
+เว็บจริง: https://codewithcloude.github.io/center-idol/ (GitHub Pages จาก branch `main` อัปเดตเองทุกครั้งที่ push)
+
+บนเครื่อง:
 ```
 python -m http.server 8768
 ```
