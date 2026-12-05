@@ -1,0 +1,233 @@
+// Screens and input. Logic never reads on-screen text; everything goes through t(key).
+import { t, getLang, setLang } from './i18n.js';
+import { TOTAL_TURNS, DEBUT_DEADLINE, RENEWAL_TURN, HARD_UNLOCK, STATS, STAT_CAP, ORIGINS, RANKS, DEBUT_RANK, RIVALS } from './data/core.js';
+import { ACTIONS } from './data/actions.js';
+import { EVENTS, ENDINGS } from './data/events.js';
+import { newGame, doAction, endTurn, chooseEvent, dismiss, blocked, choiceOpen, AP_PER_TURN } from './engine.js';
+import * as store from './store.js';
+
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nl = s => esc(s).replace(/\n/g, '<br>');
+
+const prefs = store.loadPrefs();
+setLang(prefs.lang);
+let G = store.loadGame();
+const ui = { screen: 'title', setup: { name: '', origin: 'legacy', hard: false }, newEnding: false };
+
+// ---- text helpers (template functions for numbers and names) ----
+const signed = n => (n > 0 ? '+' : '') + n;
+function reqText(req) {
+  return Object.entries(req).map(([k, v]) =>
+    k === 'flag' ? t('ui.reqFlag.' + v) : `${t('stat.' + k)} ${v}+`).join(' · ');
+}
+function deltaList(d) {
+  const out = [];
+  for (const [k, v] of Object.entries(d)) {
+    if (k === 'flag' || k === 'ending') continue;
+    let label;
+    if (k === 'hostAll') continue;
+    else if (k.startsWith('host_')) label = t('stat.host', { who: '@rival.' + k.slice(5) + '.name' });
+    else label = t('stat.' + k);
+    const bad = ['heat'].includes(k) || k.startsWith('host_') ? v > 0 : v < 0;
+    out.push(`<span class="delta ${bad ? 'bad' : 'good'}">${esc(label)} ${signed(v)}</span>`);
+  }
+  return out.join('');
+}
+const turnInfo = s => t('ui.turnInfo', {
+  y: Math.floor((s.turn - 1) / 4) + 1, season: '@season.' + ((s.turn - 1) % 4), t: s.turn, max: TOTAL_TURNS });
+
+// ---- screens ----
+function langBtn() {
+  return `<button class="chip" data-act="lang">🌐 ${getLang() === 'en' ? 'ไทย' : 'EN'}</button>`;
+}
+
+function titleScreen() {
+  const book = store.loadBook();
+  return `<main class="title">
+    <div class="topright">${langBtn()}</div>
+    <div class="logo">✦</div>
+    <h1>${esc(t('ui.title'))}</h1>
+    <p class="sub">${esc(t('ui.subtitle'))}</p>
+    <div class="menu">
+      ${G && !G.ending ? `<button class="btn primary" data-act="continue">${esc(t('ui.continue'))}<small>${esc(G.name)} · ${esc(turnInfo(G))}</small></button>` : ''}
+      <button class="btn ${G && !G.ending ? '' : 'primary'}" data-act="setup">${esc(t('ui.start'))}</button>
+      <button class="btn" data-act="book">${esc(t('ui.book'))}<small>${esc(t('ui.bookCount', { n: book.length, max: ENDINGS.length }))}</small></button>
+    </div>
+    <p class="foot">${esc(t('ui.footer'))}</p>
+  </main>`;
+}
+
+function setupScreen() {
+  const n = store.loadBook().length;
+  const hardOpen = n >= HARD_UNLOCK;
+  const st = ui.setup;
+  const origins = [...Object.keys(ORIGINS), 'random'].map(id => {
+    const o = ORIGINS[id];
+    return `<button class="pick ${st.origin === id ? 'on' : ''}" data-act="origin" data-id="${id}">
+      <b>${o ? o.icon : '🎲'} ${esc(t('origin.' + id + '.name'))}</b>
+      <span>${esc(t('origin.' + id + '.desc'))}${o ? ' · ' + esc(t('ui.originMoney', { a: o.money[0], b: o.money[1] })) : ''}</span>
+      ${o ? `<em>${esc(t('origin.' + id + '.perk'))}</em>` : ''}
+    </button>`;
+  }).join('');
+  return `<main class="setup card">
+    <h2>${esc(t('ui.setupTitle'))}</h2>
+    <label>${esc(t('ui.name'))}</label>
+    <input id="name" maxlength="16" value="${esc(st.name || t('ui.defaultName'))}">
+    <label>${esc(t('ui.origin'))}</label>
+    <div class="picks">${origins}</div>
+    <label>${esc(t('ui.difficulty'))}</label>
+    <div class="picks two">
+      <button class="pick ${!st.hard ? 'on' : ''}" data-act="diff" data-id="0"><b>${esc(t('ui.normal'))}</b><span>${esc(t('ui.normalD'))}</span></button>
+      <button class="pick ${st.hard ? 'on' : ''}" data-act="diff" data-id="1" ${hardOpen ? '' : 'disabled'}><b>${esc(t('ui.hard'))}</b>
+        <span>${esc(hardOpen ? t('ui.hardD') : t('ui.hardLocked', { need: HARD_UNLOCK, n }))}</span></button>
+    </div>
+    <button class="btn primary" data-act="begin">${esc(t('ui.enter'))}</button>
+    <button class="btn ghost" data-act="title">${esc(t('ui.back'))}</button>
+  </main>`;
+}
+
+function bookScreen() {
+  const book = store.loadBook();
+  const cards = ENDINGS.map(id => book.includes(id)
+    ? `<div class="end got"><b>${esc(t('end.' + id + '.title'))}</b><span>${esc(t('end.' + id + '.body', { name: t('ui.defaultName') }))}</span></div>`
+    : `<div class="end"><b>${esc(t('ui.locked'))}</b><span>${esc(t('ui.lockedHint'))}</span></div>`).join('');
+  return `<main class="book card">
+    <h2>${esc(t('ui.book'))}</h2>
+    <p class="sub">${esc(t('ui.bookCount', { n: book.length, max: ENDINGS.length }))}</p>
+    <div class="ends">${cards}</div>
+    <button class="btn ghost" data-act="title">${esc(t('ui.back'))}</button>
+  </main>`;
+}
+
+function statBars(s) {
+  return STATS.map(k => {
+    const max = STAT_CAP[k] || 100;
+    return `<div class="stat s-${k}"><div class="row"><span>${esc(t('stat.' + k))}</span><b>${s.stats[k]}</b></div>
+      <div class="bar"><i style="width:${Math.min(100, s.stats[k] / max * 100)}%"></i></div></div>`;
+  }).join('');
+}
+
+function gameScreen() {
+  const s = G;
+  const nx = RANKS[s.rank + 1];
+  const ladder = RANKS.map((_, i) => `<span class="${i === s.rank ? 'on' : i < s.rank ? 'done' : ''}">${esc(t('rank.' + i))}</span>`).join('');
+  const acts = ACTIONS.map(a => {
+    const b = blocked(s, a);
+    const why = b && b[0] !== 'need.ap' && b[0] !== 'need.wait' ? t(b[0], b[1]) : '';
+    return `<button class="act" data-act="do" data-id="${a.id}" ${b ? 'disabled' : ''}>
+      <b>${a.icon} ${esc(t('act.' + a.id + '.name'))}</b>
+      <span>${esc(why || t('act.' + a.id + '.hint', a.h) + (a.cost ? ' · ' + t('ui.cost', { n: a.cost }) : ''))}</span>
+    </button>`;
+  }).join('');
+  const rivals = RIVALS.map(R => {
+    const r = s.rivals[R.id];
+    const state = r.out ? t('ui.out') : `${t('ui.hostility', { n: r.host })} · ${t(r.host >= 50 ? 'ui.hostile' : 'ui.calm')}`;
+    return `<div class="rival ${r.out ? 'out' : r.host >= 50 ? 'hot' : ''}"><div class="row"><b>${R.icon} ${esc(t('rival.' + R.id + '.name'))}</b><small>${esc(state)}</small></div>
+      <span>${esc(t('rival.' + R.id + '.role'))}</span>
+      ${r.out ? '' : `<div class="bar"><i style="width:${r.host}%"></i></div>`}</div>`;
+  }).join('');
+  const rq = s.rivals.ace.out ? 35 : 40 + RENEWAL_TURN - 1;
+  const song = !s.song ? `<p class="muted">${esc(t('ui.songNone'))}</p>`
+    : `<div class="stat s-song"><div class="row"><span>${esc(t('ui.songQ', { q: s.song.q }))}</span></div><div class="bar"><i style="width:${s.song.q}%"></i></div></div>
+       <p class="muted">${esc(s.flags.titleTrack ? t('ui.songWon') : s.turn < RENEWAL_TURN ? t('ui.songContest', { rq }) : t('modal.contest.lose', { q: s.song.q, rq }).split('\n\n')[1])}</p>`;
+  const log = s.log.slice(0, 30).map(e => `<li><small>${Math.floor((e.t - 1) / 4) + 1}.${(e.t - 1) % 4 + 1}</small> ${esc(t(e.k, e.p))}</li>`).join('');
+  return `<header class="bar-top">
+      <div><b>${esc(t('rank.' + s.rank))} ${esc(s.name)}</b><small>${esc(turnInfo(s))}</small></div>
+      <div class="right">${langBtn()}<button class="chip" data-act="title">☰</button></div>
+    </header>
+    <main class="game">
+      <section class="card profile">
+        <div class="row big"><span>💰 ${esc(t('ui.money'))}</span><b>${s.money}</b></div>
+        ${s.shield ? `<p class="tag">🛡️ ${esc(t('ui.shield', { n: s.shield }))}</p>` : ''}
+        ${s.evidence ? `<p class="tag">🔍 ${esc(t('ui.evidence', { n: s.evidence }))}</p>` : ''}
+        ${statBars(s)}
+        <div class="ladder">${ladder}</div>
+        <p class="muted">${esc(nx ? t('ui.nextRank', { req: reqText(nx) }) : t('ui.maxRank'))}</p>
+        ${s.rank < DEBUT_RANK ? `<p class="tag warn">⏳ ${esc(t('ui.debutWarn', { t: DEBUT_DEADLINE }))}</p>` : ''}
+      </section>
+      <section class="card">
+        <div class="row"><h3>${esc(t('ui.actions'))}</h3><span class="ap">${'●'.repeat(s.ap)}${'○'.repeat(AP_PER_TURN - s.ap)} ${esc(t('ui.ap', { n: s.ap }))}</span></div>
+        <div class="acts">${acts}</div>
+        ${s.log[0] ? `<p class="latest">${esc(t(s.log[0].k, s.log[0].p))}</p>` : ''}
+        <button class="btn primary" data-act="end">${esc(t('ui.endTurn'))} ▸</button>
+      </section>
+      <section class="card"><h3>${esc(t('ui.rivals'))}</h3>${rivals}</section>
+      <section class="card"><h3>${esc(t('ui.song'))}</h3>${song}</section>
+      <section class="card"><h3>${esc(t('ui.log'))}</h3><ul class="log">${log}</ul></section>
+    </main>${modal()}`;
+}
+
+function modal() {
+  const h = G.pending[0];
+  if (!h) return '';
+  let title = '', body = '', btns = '', tag = '';
+  const name = G.name;
+  if (h.type === 'intro') {
+    title = t('modal.intro.title'); body = nl(t('modal.intro.body', { name }));
+    btns = `<button class="btn primary" data-act="dismiss">${esc(t('modal.intro.btn'))}</button>`;
+  } else if (h.type === 'rank') {
+    tag = t('ui.rankUp'); title = t('rank.' + h.rank); body = nl(t('modal.rank.body', { name, rank: '@rank.' + h.rank }));
+    btns = `<button class="btn primary" data-act="dismiss">${esc(t('ui.ok'))}</button>`;
+  } else if (h.type === 'contest') {
+    title = t('modal.contest.title'); body = nl(t(h.win ? 'modal.contest.win' : 'modal.contest.lose', h));
+    btns = `<button class="btn primary" data-act="dismiss">${esc(t('ui.ok'))}</button>`;
+  } else if (h.type === 'event') {
+    const ev = EVENTS.find(e => e.id === h.id);
+    title = t('ev.' + h.id + '.title'); body = nl(t('ev.' + h.id + '.body'));
+    btns = ev.choices.map((c, i) => {
+      const open = choiceOpen(G, c);
+      return `<button class="btn choice" data-act="choose" data-id="${i}" ${open ? '' : 'disabled'}>${esc(t('ev.' + h.id + '.c' + i))}
+        ${open ? '' : `<small>${esc(t('ui.need', { req: reqText(c.req) }))}</small>`}</button>`;
+    }).join('');
+  } else if (h.type === 'result') {
+    title = t(h.k.replace(/\.c\d\.(ok|fail)$/, '.title')); body = nl(t(h.k)) + `<div class="deltas">${deltaList(h.d)}</div>`;
+    btns = `<button class="btn primary" data-act="dismiss">${esc(t('ui.ok'))}</button>`;
+  } else if (h.type === 'ending') {
+    tag = ui.newEnding ? t('ui.endingNew') : t('ui.book');
+    title = t('end.' + h.id + '.title');
+    body = nl(t('end.' + h.id + '.body', { name })) + `<p class="muted">${esc(t('rank.' + G.rank))} · ${esc(turnInfo(G))}</p>`;
+    btns = `<button class="btn primary" data-act="setup">${esc(t('ui.newGame'))}</button><button class="btn ghost" data-act="title">${esc(t('ui.toTitle'))}</button>`;
+  }
+  return `<div class="overlay"><div class="modal m-${h.type}">${tag ? `<span class="tag">${esc(tag)}</span>` : ''}<h2>${esc(title)}</h2><div class="body">${body}</div><div class="btns">${btns}</div></div></div>`;
+}
+
+function render() {
+  document.documentElement.lang = getLang();
+  app.innerHTML = ui.screen === 'game' && G ? gameScreen()
+    : ui.screen === 'setup' ? setupScreen()
+    : ui.screen === 'book' ? bookScreen() : titleScreen();
+}
+
+function afterChange() {
+  if (G.ending && !G.recorded) { ui.newEnding = store.addEnding(G.ending); G.recorded = true; }
+  store.saveGame(G);
+  render();
+}
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const id = b.dataset.id;
+  const nameEl = document.getElementById('name');
+  if (nameEl) ui.setup.name = nameEl.value;
+  switch (b.dataset.act) {
+    case 'lang': prefs.lang = getLang() === 'en' ? 'th' : 'en'; setLang(prefs.lang); store.savePrefs(prefs); break;
+    case 'title': ui.screen = 'title'; break;
+    case 'setup': ui.screen = 'setup'; break;
+    case 'book': ui.screen = 'book'; break;
+    case 'continue': ui.screen = 'game'; break;
+    case 'origin': ui.setup.origin = id; break;
+    case 'diff': ui.setup.hard = id === '1'; break;
+    case 'begin':
+      G = newGame({ name: ui.setup.name.trim() || t('ui.defaultName'), origin: ui.setup.origin, hard: ui.setup.hard });
+      ui.screen = 'game'; ui.setup.name = ''; return afterChange();
+    case 'do': doAction(G, id); return afterChange();
+    case 'end': endTurn(G); window.scrollTo(0, 0); return afterChange();
+    case 'choose': chooseEvent(G, +id); return afterChange();
+    case 'dismiss': dismiss(G); return afterChange();
+  }
+  render();
+});
+
+render();
