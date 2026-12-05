@@ -4,6 +4,7 @@ const { en, th } = LANGS;
 import { ORIGINS, RANKS, RIVALS, STATS, SCHEMES } from '../src/data/core.js';
 import { ACTIONS } from '../src/data/actions.js';
 import { EVENTS, ENDINGS } from '../src/data/events.js';
+import { SPEAKER } from '../src/data/talk.js';
 
 const need = new Set();
 for (const id of [...Object.keys(ORIGINS), 'random']) { need.add(`origin.${id}.name`); need.add(`origin.${id}.desc`); if (id !== 'random') need.add(`origin.${id}.perk`); }
@@ -16,6 +17,7 @@ for (const e of EVENTS) {
   need.add(`ev.${e.id}.title`); need.add(`ev.${e.id}.body`);
   e.choices.forEach((c, i) => { need.add(`ev.${e.id}.c${i}`); need.add(`ev.${e.id}.c${i}.ok`); if (c.fail) need.add(`ev.${e.id}.c${i}.fail`); });
 }
+for (const id of Object.values(SPEAKER)) if (id !== 'me' && !RIVALS.some(r => r.id === id)) need.add('npc.' + id);
 for (const id of ENDINGS) { need.add(`end.${id}.title`); need.add(`end.${id}.body`); }
 
 let bad = 0;

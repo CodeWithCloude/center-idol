@@ -113,3 +113,22 @@ small{color:var(--mut);font-size:12px}
 .title .logo{display:none}
 .title>.topright{position:absolute;z-index:2}
 .title{padding-top:46vh}
+
+/* dialogue card */
+.overlay.talk{align-items:flex-end;background:#05040caa;padding:12px 12px 22px}
+.talkcard{position:relative;display:flex;align-items:flex-end;width:100%;max-width:760px;animation:rise .22s ease-out}
+@keyframes rise{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.talkpic{flex:none;width:150px;height:200px;object-fit:cover;object-position:50% 15%;border-radius:16px;border:2px solid var(--pink);box-shadow:0 8px 30px #000a;margin-right:-14px;z-index:1;background:#0b0918}
+.talkbody{flex:1;min-width:0;background:linear-gradient(180deg,#2c2552,#1a1632);border:1px solid var(--vio);border-radius:18px;padding:16px 18px 14px 28px;box-shadow:0 0 40px #8f6bff44}
+.talkcard.bad .talkbody{border-color:var(--red);box-shadow:0 0 40px #ff6b6b33}
+.talkcard.bad .talkpic{border-color:var(--red)}
+.talkcard.great .talkbody{border-color:var(--gold);box-shadow:0 0 50px #ffd16655}
+.who{display:inline-block;padding:3px 14px;border-radius:99px;background:linear-gradient(90deg,var(--pink),var(--vio));font-weight:700;font-size:14px}
+.talkcard.bad .who{background:var(--red)}
+.tag.gold{color:var(--gold);margin-left:8px}
+.quote{font-size:17px;line-height:1.5;margin:10px 0 6px}
+.talkbody .sub{color:var(--mut);font-size:13px;margin:0;text-align:left}
+.talkbody .deltas{margin-top:8px}
+.note{margin:8px 0 0;color:var(--gold);font-size:13px}
+.btn.next{margin-top:12px;text-align:left;border-radius:12px;padding:10px 14px}
+@media(max-width:560px){.talkpic{width:96px;height:132px;margin-right:-10px}.talkbody{padding:12px 12px 12px 20px}.quote{font-size:15px}}

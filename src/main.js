@@ -28,10 +28,10 @@ function deltaList(d) {
   for (const [k, v] of Object.entries(d)) {
     if (k === 'flag' || k === 'ending') continue;
     let label;
-    if (k === 'hostAll') continue;
-    else if (k.startsWith('host_')) label = t('stat.host', { who: '@rival.' + k.slice(5) + '.name' });
+    if (k.startsWith('host_')) label = t('stat.host', { who: '@rival.' + k.slice(5) + '.name' });
     else label = t('stat.' + k);
-    const bad = ['heat'].includes(k) || k.startsWith('host_') ? v > 0 : v < 0;
+    if (!v) continue;
+    const bad = k === 'heat' || k.startsWith('host') ? v > 0 : v < 0;
     out.push(`<span class="delta ${bad ? 'bad' : 'good'}">${esc(label)} ${signed(v)}</span>`);
   }
   return out.join('');
@@ -162,9 +162,25 @@ function gameScreen() {
     </main>${modal()}`;
 }
 
+function talkCard(h) {
+  const name = h.who === 'me' ? G.name : t(RIVALS.some(r => r.id === h.who) ? 'rival.' + h.who + '.name' : 'npc.' + h.who);
+  const pic = h.who === 'me' || RIVALS.some(r => r.id === h.who) ? h.who : 'npc-' + h.who;
+  return `<div class="overlay talk" data-act="dismiss"><div class="talkcard ${h.bad ? 'bad' : ''} ${h.great ? 'great' : ''}">
+    ${art(pic, 'talkpic')}
+    <div class="talkbody">
+      <span class="who">${esc(name)}</span>${h.great ? `<span class="tag gold">★ ${esc(t('ui.great'))}</span>` : ''}
+      <p class="quote">“${esc(t(h.k))}”</p>
+      ${h.sub ? `<p class="sub">${esc(t(h.sub, h.p))}</p>` : ''}
+      <div class="deltas">${deltaList(h.d)}</div>
+      ${h.note ? `<p class="note">⚠ ${esc(t(h.note))}</p>` : ''}
+      <button class="btn next" data-act="dismiss">${esc(t('ui.next'))} ▸</button>
+    </div></div></div>`;
+}
+
 function modal() {
   const h = G.pending[0];
   if (!h) return '';
+  if (h.type === 'talk') return talkCard(h);
   let title = '', body = '', btns = '', tag = '', pic = '';
   const name = G.name;
   if (h.type === 'intro') {
@@ -232,6 +248,14 @@ app.addEventListener('click', e => {
     case 'dismiss': dismiss(G); return afterChange();
   }
   render();
+});
+
+// Enter or Space presses the main button of an open card.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  if (e.target.tagName === 'INPUT') return;
+  const b = document.querySelector('.overlay [data-act="dismiss"].btn');
+  if (b) { e.preventDefault(); b.click(); }
 });
 
 render();

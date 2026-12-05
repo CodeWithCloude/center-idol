@@ -5,13 +5,13 @@ from PIL import Image
 root = os.path.join(os.path.dirname(__file__), '..', '..')
 raw, out = os.path.join(root, 'assets', 'raw'), os.path.join(root, 'assets', 'img')
 os.makedirs(out, exist_ok=True)
-PORTRAITS = {'me', 'queen', 'ace', 'friend'}
+PORTRAITS = {'me', 'queen', 'ace', 'friend', 'reporter', 'junior'}
 files = sorted(f for f in glob.glob(os.path.join(raw, '*.png')))
 thumbs = []
 for f in files:
     name = os.path.splitext(os.path.basename(f))[0]
     im = Image.open(f).convert('RGB')
-    w = 384 if name in PORTRAITS else 1280
+    w = 384 if name in PORTRAITS or name.startswith('npc-') else 1280
     if im.width > w:
         im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
     im.save(os.path.join(out, name + '.jpg'), quality=82, optimize=True, progressive=True)

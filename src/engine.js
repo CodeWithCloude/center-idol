@@ -2,9 +2,25 @@
 import { EVENT_EVERY, TOTAL_TURNS, DEBUT_DEADLINE, RENEWAL_TURN, STAT_CAP, ORIGINS, RANKS, DEBUT_RANK, INCOME, RIVALS, SCHEMES } from './data/core.js';
 import { ACTIONS, clamp, ri } from './data/actions.js';
 import { EVENTS } from './data/events.js';
+import { SPEAKER, SPEAKER_VARIANT, GREAT_CHANCE, GREAT_KEYS, pickLine, hasVariant } from './data/talk.js';
 
 export const AP_PER_TURN = 2;
 const who = id => '@rival.' + id + '.name';
+
+// One-line warning shown on a dialogue card when something is close to going wrong.
+function note(s) {
+  const st = s.stats;
+  if (st.health < 30) return 'note.lowHealth';
+  if (st.heat >= 70) return 'note.highHeat';
+  if (st.trust < 12) return 'note.lowTrust';
+  if (s.rank < DEBUT_RANK && s.turn >= DEBUT_DEADLINE - 3) return 'note.deadline';
+  if (s.rank >= DEBUT_RANK && st.pop < 12) return 'note.lowPop';
+  return null;
+}
+// Dialogue card: a character says a line about what just happened.
+function talk(s, speaker, key, d, extra) {
+  s.pending.push({ type: 'talk', who: speaker, k: key, d: d || {}, note: note(s), ...extra });
+}
 
 export function addLog(s, k, p) {
   s.log.unshift({ t: s.turn, k, p: p || {} });
@@ -63,8 +79,17 @@ export function doAction(s, id, rng = Math.random) {
   s.ap--;
   if (a.cost) s.money -= a.cost;
   const res = a.run(s, rng);
+  const great = !res.v && hasVariant(id, 'g') && rng() < GREAT_CHANCE;
+  if (great) {
+    for (const k of GREAT_KEYS) if (res.d[k] > 0) res.d[k] = Math.round(res.d[k] * 1.5);
+    if (res.p) for (const k of ['n', 'm']) if (res.p[k] > 0) res.p[k] = Math.round(res.p[k] * 1.5);
+  }
   apply(s, res.d);
-  addLog(s, 'actlog.' + id + (res.v ? '.' + res.v : ''), res.p);
+  const logKey = 'actlog.' + id + (res.v ? '.' + res.v : '');
+  addLog(s, logKey, res.p);
+  const shown = { ...res.d };
+  if (a.cost) shown.money = (shown.money || 0) - a.cost;
+  talk(s, SPEAKER_VARIANT[id + '.' + res.v] || SPEAKER[id], pickLine(id, great ? 'g' : res.v || 'n', rng), shown, { sub: logKey, p: res.p, great });
   return true;
 }
 
@@ -111,16 +136,20 @@ export function endTurn(s, rng = Math.random) {
     if (r.host >= 50) {
       const ch = (r.host - 30) / 100 * (1 - st.savvy / 200) * (s.hard ? 1.3 : 1);
       if (rng() < ch) {
-        if (s.shield > 0) addLog(s, 'scheme.blocked', { who: who(R.id) });
-        else {
+        if (s.shield > 0) {
+          addLog(s, 'scheme.blocked', { who: who(R.id) });
+          talk(s, 'pr', pickLine('blocked', 'n', rng), {}, { sub: 'scheme.blocked', p: { who: who(R.id) } });
+        } else {
           const type = Object.keys(SCHEMES)[ri(rng, 0, 2)];
           apply(s, SCHEMES[type]);
           addLog(s, 'scheme.' + type, { who: who(R.id) });
+          talk(s, R.id, pickLine('taunt', R.id, rng), SCHEMES[type], { sub: 'scheme.' + type, p: { who: who(R.id) }, bad: true });
         }
       }
     } else if (R.id === 'friend' && r.host < 25 && rng() < 0.15) {
       apply(s, { pop: 3, health: 3 });
       addLog(s, 'friend.help', { who: who(R.id) });
+      talk(s, 'friend', pickLine('friendhelp', 'n', rng), { pop: 3, health: 3 }, { sub: 'friend.help', p: { who: who(R.id) } });
     }
   }
   apply(s, { host_queen: s.rank >= 3 ? 3 : 1, host_ace: debuted ? 3 : 2, host_friend: s.rank >= 4 ? 2 : 0,

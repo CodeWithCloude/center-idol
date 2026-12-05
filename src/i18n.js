@@ -4,8 +4,9 @@ import th from './lang/th.js';
 import enMore from './lang/en-more.js';
 import thMore from './lang/th-more.js';
 import { PACK_TEXT } from './data/events.js';
+import { TALK_TEXT } from './data/talk.js';
 
-export const LANGS = { en: { ...en, ...enMore, ...PACK_TEXT.en }, th: { ...th, ...thMore, ...PACK_TEXT.th } };
+export const LANGS = { en: { ...en, ...enMore, ...PACK_TEXT.en, ...TALK_TEXT.en }, th: { ...th, ...thMore, ...PACK_TEXT.th, ...TALK_TEXT.th } };
 let cur = 'en';
 export const getLang = () => cur;
 export const setLang = l => { cur = LANGS[l] ? l : 'en'; };
