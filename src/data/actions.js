@@ -74,3 +74,11 @@ export const ACTIONS = [
     can: s => s.song ? null : ['need.song'],
     run: (s, r) => { const n = ri(r, 6, 10) + Math.floor(s.stats.skill / 25); return { d: { songQ: n, health: -4 }, p: { n } }; } },
 ];
+
+// How the action list is grouped on screen (group name = text key ui.group.<id>).
+export const ACTION_GROUPS = {
+  grow: ['train', 'gym', 'style', 'study', 'write', 'rest'],
+  work: ['live', 'stage', 'job', 'fanmeet', 'sns', 'collab'],
+  people: ['ceo', 'treat', 'gift'],
+  scheme: ['pr', 'probe', 'expose'],
+};
